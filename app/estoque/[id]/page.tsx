@@ -12,8 +12,9 @@ export async function generateStaticParams() {
   return vehicles.map(v => ({ id: v.id }))
 }
 
-export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
-  const vehicle = await getVehicleById(params.id)
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params
+  const vehicle = await getVehicleById(id)
   if (!vehicle) return { title: 'Veículo não encontrado' }
   return {
     title: `${vehicle.brand} ${vehicle.model} ${vehicle.year} | 7Business Veículos`,
@@ -21,8 +22,9 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
   }
 }
 
-export default async function VeiculoPage({ params }: { params: { id: string } }) {
-  const vehicle = await getVehicleById(params.id)
+export default async function VeiculoPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
+  const vehicle = await getVehicleById(id)
   if (!vehicle) notFound()
 
   const whatsapp = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? ''
