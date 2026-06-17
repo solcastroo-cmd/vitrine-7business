@@ -1,7 +1,7 @@
 import Link from 'next/link'
 
 export default function WhatsAppButton() {
-  const whatsapp = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? ''
+  const whatsapp = (process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? '').replace(/﻿/g, '').trim()
   return (
     <Link
       href={`https://wa.me/${whatsapp}?text=Olá! Vi o site e gostaria de mais informações.`}

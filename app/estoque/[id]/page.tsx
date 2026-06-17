@@ -1,172 +1,185 @@
+'use client'
+import { useEffect, useState } from 'react'
+import { useParams, useRouter } from 'next/navigation'
 import Image from 'next/image'
 import Link from 'next/link'
-import { notFound } from 'next/navigation'
-import { getVehicleById, getPublishedVehicles } from '@/lib/supabase'
-import { Calendar, Gauge, Palette, Settings, Fuel, ArrowLeft, DoorOpen } from 'lucide-react'
-import type { Metadata } from 'next'
+import { Gauge, Calendar, Fuel, Settings, Car, ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react'
+import { getVehicleById } from '@/lib/supabase'
+import { Vehicle } from '@/types/vehicle'
 
-export const revalidate = 60
+export default function VehicleDetailPage() {
+  const { id } = useParams<{ id: string }>()
+  const router = useRouter()
+  const [vehicle, setVehicle] = useState<Vehicle | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [photoIndex, setPhotoIndex] = useState(0)
 
-export async function generateStaticParams() {
-  const vehicles = await getPublishedVehicles()
-  return vehicles.map(v => ({ id: v.id }))
-}
+  const whatsapp = (process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? '').replace(/﻿/g, '').trim()
 
-export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
-  const { id } = await params
-  const vehicle = await getVehicleById(id)
-  if (!vehicle) return { title: 'Veículo não encontrado' }
-  return {
-    title: `${vehicle.brand} ${vehicle.model} ${vehicle.year} | 7Business Veículos`,
-    description: `${vehicle.brand} ${vehicle.model} ${vehicle.year}, ${vehicle.km?.toLocaleString('pt-BR')} km por R$${vehicle.price?.toLocaleString('pt-BR')}`,
+  useEffect(() => {
+    getVehicleById(id).then(v => {
+      if (!v) router.replace('/estoque')
+      else setVehicle(v)
+      setLoading(false)
+    })
+  }, [id, router])
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="w-8 h-8 rounded-full border-2 border-yellow-400 border-t-transparent animate-spin" />
+      </div>
+    )
   }
-}
 
-export default async function VeiculoPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params
-  const vehicle = await getVehicleById(id)
-  if (!vehicle) notFound()
+  if (!vehicle) return null
 
-  const whatsapp = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? ''
   const nome = `${vehicle.brand} ${vehicle.model}`
+  const photos = vehicle.photos?.length ? vehicle.photos : []
   const msg = encodeURIComponent(
-    `Olá! Vi o ${nome} ${vehicle.year ?? ''} por R$${vehicle.price?.toLocaleString('pt-BR') ?? ''} no site e tenho interesse! Podem me dar mais detalhes?`
+    `Ola! Vi o ${nome} ${vehicle.year ?? ''} por R$${vehicle.price?.toLocaleString('pt-BR') ?? ''} no site e tenho interesse!`
   )
-  const fotos = vehicle.photos?.length ? vehicle.photos : []
+
+  const prev = () => setPhotoIndex(i => (i - 1 + photos.length) % photos.length)
+  const next = () => setPhotoIndex(i => (i + 1) % photos.length)
 
   const specs = [
-    { icon: Calendar, label: 'Ano', value: vehicle.year },
-    { icon: Gauge, label: 'Quilometragem', value: vehicle.km ? `${vehicle.km.toLocaleString('pt-BR')} km` : null },
-    { icon: Palette, label: 'Cor', value: vehicle.color },
-    { icon: Settings, label: 'Câmbio', value: vehicle.transmission },
-    { icon: Fuel, label: 'Combustível', value: vehicle.fuel },
-    { icon: DoorOpen, label: 'Portas', value: vehicle.doors },
-  ].filter(s => s.value !== null && s.value !== undefined)
+    vehicle.year        ? { icon: <Calendar size={16} />, label: 'Ano',           value: String(vehicle.year) }                         : null,
+    vehicle.km != null  ? { icon: <Gauge size={16} />,    label: 'Quilometragem', value: `${vehicle.km.toLocaleString('pt-BR')} km` }    : null,
+    vehicle.fuel        ? { icon: <Fuel size={16} />,     label: 'Combustivel',   value: vehicle.fuel }                                  : null,
+    vehicle.transmission? { icon: <Settings size={16} />, label: 'Cambio',        value: vehicle.transmission }                          : null,
+    vehicle.color       ? { icon: <Car size={16} />,      label: 'Cor',           value: vehicle.color }                                 : null,
+    vehicle.doors       ? { icon: <Car size={16} />,      label: 'Portas',        value: `${vehicle.doors} portas` }                     : null,
+  ].filter(Boolean) as { icon: React.ReactNode; label: string; value: string }[]
 
   return (
     <div className="min-h-screen">
-      <div className="max-w-6xl mx-auto px-4 py-10">
-        {/* Breadcrumb */}
-        <Link href="/estoque"
-          className="inline-flex items-center gap-2 text-gray-500 hover:text-yellow-400
-                     mb-8 transition-colors text-sm group">
-          <ArrowLeft size={16} className="group-hover:-translate-x-1 transition-transform" />
-          Voltar ao estoque
-        </Link>
+      {/* Breadcrumb */}
+      <div className="bg-dark-900 border-b border-dark-700 py-4">
+        <div className="max-w-7xl mx-auto px-4">
+          <Link href="/estoque"
+            className="inline-flex items-center gap-2 text-sm text-gray-400 hover:text-yellow-400 transition-colors">
+            <ArrowLeft size={16} /> Voltar ao estoque
+          </Link>
+        </div>
+      </div>
 
+      <div className="max-w-7xl mx-auto px-4 py-10">
         <div className="grid lg:grid-cols-2 gap-10">
+
           {/* Galeria */}
-          <div className="space-y-3">
-            {/* Foto principal */}
-            <div className="relative aspect-[4/3] rounded-2xl overflow-hidden bg-dark-700 border border-dark-600">
-              {fotos[0] ? (
-                <Image src={fotos[0]} alt={nome} fill
-                  className="object-cover" unoptimized priority />
+          <div>
+            <div className="relative aspect-[4/3] rounded-2xl overflow-hidden bg-dark-800 group">
+              {photos.length > 0 ? (
+                <>
+                  <Image src={photos[photoIndex]} alt={nome} fill className="object-cover" unoptimized />
+                  {photos.length > 1 && (
+                    <>
+                      <button onClick={prev}
+                        className="absolute left-3 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/80
+                                   text-white rounded-full p-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <ChevronLeft size={20} />
+                      </button>
+                      <button onClick={next}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/80
+                                   text-white rounded-full p-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <ChevronRight size={20} />
+                      </button>
+                      <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5">
+                        {photos.map((_, i) => (
+                          <button key={i} onClick={() => setPhotoIndex(i)}
+                            className={`rounded-full transition-all duration-200 ${
+                              i === photoIndex ? 'bg-yellow-400 w-5 h-2' : 'bg-white/40 w-2 h-2'
+                            }`} />
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </>
               ) : (
                 <div className="absolute inset-0 flex items-center justify-center text-dark-500">
-                  <svg width="80" height="80" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="0.5">
-                    <path d="M5 17H3a2 2 0 01-2-2V5a2 2 0 012-2h11a2 2 0 012 2v3m4 10H9a2 2 0 01-2-2V9a2 2 0 012-2h11a2 2 0 012 2v9a2 2 0 01-2 2z"/>
-                  </svg>
+                  <Car size={64} strokeWidth={1} />
                 </div>
               )}
             </div>
 
             {/* Thumbnails */}
-            {fotos.length > 1 && (
-              <div className="grid grid-cols-4 gap-2">
-                {fotos.slice(1, 5).map((f, i) => (
-                  <div key={i}
-                    className="relative aspect-square rounded-xl overflow-hidden bg-dark-700 border border-dark-600">
-                    <Image src={f} alt={`${nome} foto ${i + 2}`} fill
-                      className="object-cover" unoptimized />
-                  </div>
+            {photos.length > 1 && (
+              <div className="flex gap-2 mt-3 overflow-x-auto pb-1">
+                {photos.map((p, i) => (
+                  <button key={i} onClick={() => setPhotoIndex(i)}
+                    className={`relative flex-shrink-0 w-16 h-16 rounded-xl overflow-hidden border-2 transition-colors ${
+                      i === photoIndex ? 'border-yellow-400' : 'border-dark-600 hover:border-dark-400'
+                    }`}>
+                    <Image src={p} alt="" fill className="object-cover" unoptimized />
+                  </button>
                 ))}
               </div>
             )}
-
-            {fotos.length > 5 && (
-              <p className="text-gray-600 text-xs text-center">
-                +{fotos.length - 5} foto{fotos.length - 5 !== 1 ? 's' : ''} disponíve{fotos.length - 5 !== 1 ? 'is' : 'l'}
-              </p>
-            )}
           </div>
 
-          {/* Detalhes */}
-          <div>
-            <div className="mb-6">
-              <p className="text-gray-500 text-sm mb-1">{vehicle.brand}</p>
-              <h1 className="text-4xl font-black text-white leading-tight">
-                {vehicle.model}
-              </h1>
-              {vehicle.year && (
-                <p className="text-gray-400 text-lg mt-1">{vehicle.year}</p>
-              )}
+          {/* Info */}
+          <div className="flex flex-col gap-6">
+            <div>
+              <p className="text-yellow-400 text-xs font-bold uppercase tracking-widest mb-1">{vehicle.brand}</p>
+              <h1 className="text-3xl font-black text-white">{nome}</h1>
+              {vehicle.body_type && <p className="text-gray-500 text-sm mt-1">{vehicle.body_type}</p>}
             </div>
 
-            {/* Preço */}
             {vehicle.price && (
-              <div className="bg-dark-700 rounded-2xl p-6 border border-dark-600 mb-6">
-                {vehicle.price_fipe && vehicle.price_fipe > vehicle.price && (
-                  <div className="flex items-center gap-2 mb-1">
-                    <p className="text-gray-500 text-sm line-through">
-                      FIPE R$ {vehicle.price_fipe.toLocaleString('pt-BR')}
-                    </p>
-                    <span className="bg-green-900/50 text-green-400 text-xs font-bold px-2 py-0.5 rounded-full">
-                      -{Math.round((1 - vehicle.price / vehicle.price_fipe) * 100)}%
-                    </span>
-                  </div>
-                )}
-                <p className="text-gray-400 text-xs mb-1">Preço</p>
-                <p className="text-yellow-400 font-black text-5xl leading-none">
+              <div className="bg-dark-700 rounded-2xl p-5 border border-dark-600">
+                <p className="text-gray-500 text-xs mb-1">Preco</p>
+                <p className="text-yellow-400 font-black text-4xl">
                   R$ {vehicle.price.toLocaleString('pt-BR')}
                 </p>
+                {vehicle.price_fipe && (
+                  <p className="text-gray-600 text-xs mt-1">
+                    FIPE: R$ {vehicle.price_fipe.toLocaleString('pt-BR')}
+                  </p>
+                )}
               </div>
             )}
 
-            {/* Specs */}
             {specs.length > 0 && (
-              <div className="grid grid-cols-2 gap-3 mb-6">
-                {specs.map(({ icon: Icon, label, value }) => (
-                  <div key={label}
-                    className="flex items-center gap-3 bg-dark-700 rounded-xl p-3.5 border border-dark-600">
-                    <Icon size={18} className="text-yellow-400 shrink-0" />
+              <div className="grid grid-cols-2 gap-3">
+                {specs.map(s => (
+                  <div key={s.label} className="bg-dark-700 rounded-xl p-4 border border-dark-600 flex items-center gap-3">
+                    <span className="text-yellow-400">{s.icon}</span>
                     <div>
-                      <p className="text-gray-600 text-xs">{label}</p>
-                      <p className="text-white font-semibold text-sm">{String(value)}</p>
+                      <p className="text-gray-500 text-xs">{s.label}</p>
+                      <p className="text-white text-sm font-semibold">{s.value}</p>
                     </div>
                   </div>
                 ))}
               </div>
             )}
 
-            {/* Descrição */}
             {vehicle.description && (
-              <div className="mb-6 bg-dark-700/50 rounded-xl p-4 border border-dark-600">
-                <h3 className="text-white font-bold text-sm mb-2 uppercase tracking-wide">
-                  Sobre o veículo
-                </h3>
-                <p className="text-gray-400 text-sm leading-relaxed">{vehicle.description}</p>
+              <div>
+                <h3 className="text-white font-bold mb-2 text-sm uppercase tracking-wider">Descricao</h3>
+                <p className="text-gray-400 text-sm leading-relaxed whitespace-pre-line">{vehicle.description}</p>
               </div>
             )}
 
-            {/* CTA WhatsApp */}
-            <Link
-              href={`https://wa.me/${whatsapp}?text=${msg}`}
-              target="_blank" rel="noopener"
-              className="flex items-center justify-center gap-3 w-full bg-whatsapp
-                         hover:bg-green-600 text-white font-black py-4 rounded-2xl
-                         text-lg transition-all hover:-translate-y-0.5 shadow-lg
-                         shadow-green-900/30">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/>
-                <path d="M12 0C5.373 0 0 5.373 0 12c0 2.123.554 4.118 1.528 5.855L0 24l6.335-1.507A11.95 11.95 0 0012 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 21.818a9.818 9.818 0 01-5.007-1.371l-.36-.214-3.727.887.927-3.618-.235-.372A9.818 9.818 0 1112 21.818z"/>
-              </svg>
-              Tenho interesse neste veículo
-            </Link>
-
-            <p className="text-center text-gray-600 text-xs mt-3">
-              Clique para iniciar uma conversa no WhatsApp
-            </p>
+            {/* CTAs */}
+            <div className="flex flex-col sm:flex-row gap-3 mt-auto">
+              <Link href={`https://wa.me/${whatsapp}?text=${msg}`} target="_blank" rel="noopener"
+                className="flex-1 flex items-center justify-center gap-2 bg-whatsapp hover:bg-green-600
+                           text-white font-bold py-4 rounded-2xl transition-colors text-base">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/>
+                  <path d="M12 0C5.373 0 0 5.373 0 12c0 2.123.554 4.118 1.528 5.855L0 24l6.335-1.507A11.95 11.95 0 0012 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 21.818a9.818 9.818 0 01-5.007-1.371l-.36-.214-3.727.887.927-3.618-.235-.372A9.818 9.818 0 1112 21.818z"/>
+                </svg>
+                Tenho interesse!
+              </Link>
+              <Link href={`https://wa.me/${whatsapp}?text=${encodeURIComponent('Ola! Gostaria de simular um financiamento de veiculo.')}`}
+                target="_blank" rel="noopener"
+                className="flex-1 flex items-center justify-center border-2 border-dark-600
+                           hover:border-yellow-400/50 text-white font-bold py-4 rounded-2xl
+                           transition-colors text-base">
+                Simular financiamento
+              </Link>
+            </div>
           </div>
         </div>
       </div>
