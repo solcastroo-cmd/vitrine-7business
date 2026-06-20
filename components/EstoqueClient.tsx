@@ -5,9 +5,15 @@ import { Vehicle } from '@/types/vehicle'
 import VehicleCard from './VehicleCard'
 import { Search, X } from 'lucide-react'
 
-const BRANDS = ['Chevrolet','Fiat','Ford','Honda','Hyundai','Jeep',
-                'Toyota','Volkswagen','Renault','Nissan','Mercedes',
-                'BMW','Mitsubishi','Peugeot','Citroën']
+const BRANDS = [
+  // Tradicionais
+  'Chevrolet','Fiat','Ford','Honda','Hyundai','Jeep',
+  'Toyota','Volkswagen','Renault','Nissan','Mercedes-Benz',
+  'BMW','Mitsubishi','Audi','Peugeot','Citroën',
+  // Elétricas e Híbridas
+  'BYD','Volvo','Kia','GWM','Lexus',
+  'Porsche','Land Rover','Mini','Chery','Caoa Chery','JAC',
+]
 
 interface Props { initialData: Vehicle[] }
 
